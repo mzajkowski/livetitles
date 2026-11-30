@@ -14,6 +14,7 @@
   <img alt="Runs on Cloudflare Workers" src="https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-f38020">
   <img alt="Azure AI Speech" src="https://img.shields.io/badge/speech-Azure%20AI%20Speech-0078d4">
   <img alt="Overlay app for Windows and macOS" src="https://img.shields.io/badge/overlay-Windows%20%7C%20macOS-555">
+  <a href="https://buymeacoffee.com/zajkowskidc"><img alt="Buy me a coffee" src="https://img.shields.io/badge/buy%20me%20a%20coffee-%E2%98%95-ffdd00?labelColor=555"></a>
 </p>
 
 ---
@@ -175,6 +176,14 @@ Phones can't reach `localhost`: use `cloudflared tunnel --url http://localhost:8
 ## Contributing
 
 Issues and pull requests are welcome. The web side is deliberately plain HTML + JavaScript with vendored libraries in `public/` (refresh them with `npm run update-libs`), so it deploys without a build step.
+
+## Support
+
+Livetitles is free and MIT-licensed. If it saved your event, you can support its development:
+
+<a href="https://buymeacoffee.com/zajkowskidc"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-ffdd00?style=for-the-badge&labelColor=555" alt="Buy me a coffee"></a>
+
+Feedback from real events (what worked, what didn't, which languages you used) is just as welcome — open an issue.
 
 ## License
 
