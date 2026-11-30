@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Captions</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  /* Params: ?solid=1 (black bar, font fits the window)  &size=40  &lines=2  &bg=0.65  &pos=bottom|top */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+  #box { max-width: 88vw; padding: .3em .7em; border-radius: .3em; color: #fff; text-align: center; line-height: 1.3;
+         background: rgba(0,0,0,var(--bg)); font-size: var(--size); font-weight: 500; text-shadow: 0 1px 2px #000;
+         max-height: calc(var(--lines) * 1.3em); overflow: hidden; }
+  #box:empty { display: none; }
+  body.solid { background: #000; }
+  body.solid #wrap { inset: 0; align-items: center; }
+  body.solid #box { max-width: 96vw; background: none; padding: 0 .4em; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="box"></div></div>
+<script>
+const q = new URLSearchParams(location.search);
+const solid = q.has('solid');
+const lines = Number(q.get('lines') || 2);
+const root = document.documentElement.style;
+const wrap = document.getElementById('wrap'), box = document.getElementById('box');
+if (solid) document.body.classList.add('solid');
+else wrap.style[q.get('pos') === 'top' ? 'top' : 'bottom'] = '4vh';
+root.setProperty('--lines', lines);
+root.setProperty('--bg', q.get('bg') || 0.65);
+function fit() {
+  // black bar: fill the window height with `lines` lines; transparent overlay: fixed size
+  const size = solid ? Math.max(14, Math.floor(innerHeight / (lines * 1.3) * 0.92)) : Number(q.get('size') || 40);
+  root.setProperty('--size', size + 'px'); draw();
+}
+
+let last = '', partial = '', hideTimer;
+function draw() {
+  let words = (partial || last).split(' ');
+  box.textContent = words.join(' ');
+  while (words.length > 1 && box.scrollHeight > box.clientHeight + 2) { words.shift(); box.textContent = '… ' + words.join(' '); }
+  clearTimeout(hideTimer);
+  if (!partial && last) hideTimer = setTimeout(() => { last = ''; box.textContent = ''; }, 6000);
+}
+function handle(m) {
+  if (m.type === 'snapshot') { last = ''; partial = m.partial || ''; }
+  if (m.type === 'partial') partial = m.text;
+  if (m.type === 'final') { partial = ''; last = m.text; }
+  if (m.type === 'clear') { partial = ''; last = ''; }
+  draw();
+}
+let sock;
+function connect() {
+  sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  sock.onmessage = e => { if (e.data !== 'pong') handle(JSON.parse(e.data)); };
+  sock.onclose = () => setTimeout(connect, 1000);
+}
+setInterval(() => { if (sock?.readyState === 1) sock.send('ping'); }, 30000);
+addEventListener('resize', fit); fit(); connect();
+</script>
+</body>
+</html>

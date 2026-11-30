@@ -1,0 +1,19 @@
+{
+  "name": "livetitles",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "update-libs": "npm i microsoft-cognitiveservices-speech-sdk@latest qrcode-generator@latest && cp node_modules/microsoft-cognitiveservices-speech-sdk/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js public/speech-sdk.js && cp node_modules/qrcode-generator/dist/qrcode.js public/qrcode.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  },
+  "dependencies": {
+    "microsoft-cognitiveservices-speech-sdk": "^1.53.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "description": "Live translated captions for in-person talks: projector overlay + phones via QR. Azure Speech + Cloudflare Workers.",
+  "license": "MIT",
+  "version": "1.0.0"
+}

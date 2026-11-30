@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars)
+AZURE_SPEECH_KEY=your-azure-speech-key
+AZURE_SPEECH_REGION=westeurope
+PRESENTER_PIN=change-me-123

@@ -1,0 +1,64 @@
+# Builds the overlay app for Windows + Mac and attaches it to a GitHub Release.
+# Trigger: push a tag like  overlay-v1.0.0   (or run manually from the Actions tab).
+# Optional repo variable CAPTIONS_URL (Settings → Secrets and variables → Actions → Variables)
+# bakes the website address into the app so nobody has to type it.
+name: Overlay app
+
+on:
+  push:
+    tags: ['overlay-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+          - os: macos-latest
+            script: dist:mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Bake in the captions website address
+        if: ${{ vars.CAPTIONS_URL != '' }}
+        run: npm pkg set captionsUrl="${{ vars.CAPTIONS_URL }}"
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'   # unsigned build (no certificates)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overlay-${{ matrix.os }}
+          path: |
+            app/dist/Livetitles-win.exe
+            app/dist/Livetitles-mac.zip
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/Livetitles-win.exe
+            out/Livetitles-mac.zip

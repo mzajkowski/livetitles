@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "livetitles",              // → https://livetitles.<your-subdomain>.workers.dev
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+
+  // Keep variables you add in the Cloudflare dashboard when deploying.
+  "keep_vars": true,
+
+  // Required secrets (npx wrangler secret put <NAME>):
+  //   AZURE_SPEECH_KEY     key of your Azure Speech resource
+  //   AZURE_SPEECH_REGION  its region, e.g. westeurope
+  //   PRESENTER_PIN        min. 8 characters, protects /presenter and your Azure quota
+  //
+  // Everything else (event name, vocabulary, short URL, download links) is set on the presenter page → Settings.
+  "vars": {
+    "SOURCE_LANG": "en-US",          // first-run default speaker language (presenter page remembers the last choice)
+    "TARGET_LANG": "en",             // first-run default subtitle language
+    "ENGINE": "azure"                // first-run default engine: azure | chrome
+  }
+}

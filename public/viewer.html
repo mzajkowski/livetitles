@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Livetitles</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { --fs: 22px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0b0c; color: #f4f4f5; font-family: system-ui, -apple-system, sans-serif; }
+  header { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: #0b0b0cee; border-bottom: 1px solid #27272a; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #71717a; flex: none; }
+  .dot.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  header button { background: #27272a; color: #f4f4f5; border: 0; border-radius: 8px; width: 38px; height: 34px; font-size: 16px; font-weight: 700; }
+  #log { padding: 16px 16px 40vh; font-size: var(--fs); line-height: 1.45; }
+  #log p { margin: 0 0 .6em; color: #a1a1aa; }
+  #log p:nth-last-child(-n+2) { color: #f4f4f5; }
+  #partial { color: #f4f4f5; opacity: .75; }
+  #empty { color: #71717a; font-size: 17px; }
+  #jump { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; border: 0; border-radius: 20px; padding: 10px 18px; font-size: 15px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1 id="title" data-i18n="title">Live captions</h1>
+  <button id="minus" data-i18n-label="smaller">A−</button>
+  <button id="plus" data-i18n-label="bigger">A+</button>
+</header>
+<div id="log"><div id="empty" data-i18n="waiting">Waiting for the speaker…</div><div id="partial"></div></div>
+<button id="jump" data-i18n="live" hidden>↓ Live</button>
+<script src="/i18n.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const log = $('log'), partialEl = $('partial');
+let follow = true, title = '';
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+// interface language follows the subtitle language
+function applySettings(m) {
+  if (m.target !== undefined) i18n(m.target || undefined);
+  if (m.title !== undefined) title = m.title;
+  if (title) { $('title').textContent = title; document.title = title; }
+  else document.title = $('title').textContent;
+}
+i18n();
+
+// font size
+let fs = Number(store.get('fs')) || 22;
+const setFs = v => { fs = Math.min(44, Math.max(14, v)); document.documentElement.style.setProperty('--fs', fs + 'px'); store.set('fs', fs); };
+setFs(fs); $('plus').onclick = () => setFs(fs + 3); $('minus').onclick = () => setFs(fs - 3);
+
+// follow live unless the reader scrolled up
+addEventListener('scroll', () => {
+  follow = innerHeight + scrollY >= document.body.scrollHeight - innerHeight * 0.45;
+  $('jump').hidden = follow;
+}, { passive: true });
+$('jump').onclick = () => { follow = true; $('jump').hidden = true; scrollDown(); };
+const scrollDown = () => { if (follow) partialEl.scrollIntoView({ block: 'center' }); };
+
+function addFinal(t) {
+  $('empty')?.remove();
+  const p = document.createElement('p'); p.textContent = t;
+  log.insertBefore(p, partialEl);
+  while (log.querySelectorAll('p').length > 500) log.querySelector('p').remove();
+}
+function handle(m) {
+  if (m.type === 'settings') return applySettings(m);
+  if (m.type === 'snapshot') { applySettings(m); log.querySelectorAll('p').forEach(p => p.remove()); m.finals.forEach(addFinal); partialEl.textContent = m.partial || ''; }
+  else if (m.type === 'partial') { if (m.text) $('empty')?.remove(); partialEl.textContent = m.text; }
+  else if (m.type === 'final') { partialEl.textContent = ''; addFinal(m.text); }
+  else if (m.type === 'clear') { log.querySelectorAll('p').forEach(p => p.remove()); partialEl.textContent = ''; }
+  scrollDown();
+}
+
+let sock;
+function connect() {
+  sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  sock.onopen = () => $('dot').classList.add('on');
+  sock.onmessage = e => { if (e.data !== 'pong') handle(JSON.parse(e.data)); };
+  sock.onclose = () => { $('dot').classList.remove('on'); setTimeout(connect, 1500); };
+}
+connect();
+setInterval(() => { if (sock?.readyState === 1) sock.send('ping'); }, 30000);
+// phones that were locked come back with a dead socket: reconnect right away
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && sock?.readyState !== 1) { try { sock.close(); } catch {} }
+});
+
+// keep the screen awake while reading
+const wake = async () => { try { await navigator.wakeLock?.request('screen'); } catch {} };
+wake(); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+</script>
+</body>
+</html>

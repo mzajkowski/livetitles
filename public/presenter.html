@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Livetitles — presenter</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
+  main { max-width: 780px; margin: 28px auto; padding: 0 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #71717a; margin: 0 0 10px; }
+  .muted { color: #71717a; }
+  .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  label { display: block; font-weight: 600; margin: 0 0 4px; font-size: 13px; }
+  select, button, input { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; }
+  select, input { width: 100%; box-sizing: border-box; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { cursor: pointer; }
+  button.primary { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 600; }
+  button.stop { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 600; }
+  #status { font-weight: 600; }
+  #status.on { color: #16a34a; } #status.err { color: #dc2626; }
+  #preview { min-height: 110px; max-height: 240px; overflow: auto; background: #18181b; color: #fafafa; border-radius: 8px; padding: 12px; font-size: 17px; }
+  #preview .p { color: #a1a1aa; font-style: italic; }
+  a { color: #2563eb; }
+  a.btn { text-decoration: none; }
+  textarea { font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d4d4d8; border-radius: 8px; resize: vertical; }
+  summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: #71717a; font-size: 13px; transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details.card > summary h2 { margin: 0; }
+  #settingsCard h3 { font-size: 14px; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid #f4f4f5; }
+  #settingsCard h3:first-child { margin-top: 4px; padding-top: 0; border-top: 0; }
+  #settingsCard label { margin-top: 10px; }
+  #settingsCard label .muted { font-weight: 400; }
+  .hint { font-size: 13px; color: #71717a; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 style="display:flex;align-items:center;gap:10px"><img src="/favicon.svg" alt="" width="28" height="28">Livetitles</h1>
+  <div class="muted" id="sub">Presenter console</div>
+
+  <div class="card" id="pinCard" hidden>
+    <h2>Presenter PIN</h2>
+    <div class="row"><input id="pin" type="password" placeholder="PIN" autocomplete="current-password" style="flex:1;width:auto"><button id="pinGo" class="primary">Unlock</button></div>
+    <div class="hint" id="pinErr"></div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="card">
+      <h2>Setup</h2>
+      <div class="grid">
+        <div><label for="src">Speaker speaks</label><select id="src"></select></div>
+        <div><label for="tgt">Subtitles in</label><select id="tgt"></select></div>
+        <div><label for="engine">Engine</label>
+          <select id="engine"><option value="azure">Azure (events)</option><option value="chrome">Chrome built-in (free, rehearsal)</option></select></div>
+        <div><label for="mic">Microphone</label><select id="mic"><option>…</option></select></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button id="start" class="primary">Start captions</button>
+        <button id="stop" class="stop" hidden>Stop</button>
+        <button id="clear">Clear screens</button>
+        <span id="status" class="muted">Idle</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>What phones &amp; projector see</h2>
+      <div id="preview"></div>
+    </div>
+
+    <div class="card">
+      <h2>Projector</h2>
+      <div class="row">
+        <a id="dlWin" class="btn"><button>⬇ Overlay app · Windows</button></a>
+        <a id="dlMac" class="btn"><button>⬇ Overlay app · Mac</button></a>
+        <button id="bar">Black bar (no install)</button>
+        <a href="/qr" target="_blank">QR page for the audience</a>
+      </div>
+      <div class="hint">
+        <b>Overlay app</b>: transparent captions on top of PowerPoint. First run: pick the projector screen → <i>Lock</i>. It remembers the screen.
+        Setup again: tray / menu-bar icon or <b>Ctrl/Cmd+Shift+O</b>. Hide/show: <b>Ctrl/Cmd+Shift+H</b>.<br>
+        <b>Black bar</b>: always-on-top caption window — drag it onto the projector and stretch it across the bottom. Keep this tab open.<br>
+        Turn PowerPoint's own subtitles off. Phones: <a id="phoneLink" target="_blank"></a>
+      </div>
+    </div>
+    <details class="card" id="settingsCard">
+      <summary><h2 style="display:inline">Settings</h2> <span class="muted" style="font-size:13px">— saved on the server, used by every laptop</span></summary>
+      <div style="margin-top:12px">
+        <h3>Audience</h3>
+        <label for="sTitle">Event name <span class="muted">— shown on phones and the QR page</span></label>
+        <input id="sTitle" maxlength="120" placeholder="e.g. Product training — Spring 2027">
+        <label for="sShort">Short address <span class="muted">— optional, shown under the QR code as “or type: …”</span></label>
+        <input id="sShort" maxlength="200" placeholder="bit.ly/our-captions">
+
+        <h3>Vocabulary</h3>
+        <label for="sPhrases">Words to recognize <span class="muted">— one per line, in the speaker's language; names, products, phrases as they are said (e.g. “starter kit”)</span></label>
+        <textarea id="sPhrases" rows="4" spellcheck="false"></textarea>
+        <label for="sCorrections">Subtitle corrections <span class="muted">— one per line: <code>wrong =&gt; right</code>; whole words, any case</span></label>
+        <textarea id="sCorrections" rows="4" spellcheck="false" placeholder="prace domowe => opieka domowa"></textarea>
+
+        <h3>Overlay app downloads</h3>
+        <label for="sWin">Windows <span class="muted">— link to Livetitles-win.exe</span></label>
+        <input id="sWin" maxlength="500" placeholder="https://…">
+        <label for="sMac">Mac <span class="muted">— link to Livetitles-mac.zip</span></label>
+        <input id="sMac" maxlength="500" placeholder="https://…">
+
+        <div class="row" style="margin-top:18px"><button id="sSave" class="primary">Save settings</button><span id="sOk" class="muted"></span></div>
+        <div class="hint">Words to recognize take effect on the next <b>Start</b> (Azure engine only). Corrections apply immediately.</div>
+      </div>
+    </details>
+  </div>
+</main>
+
+<script src="/speech-sdk.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const S = window.SpeechSDK;
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+const SOURCES = [['pl-PL','Polish'],['en-US','English (US)'],['en-GB','English (UK)'],['it-IT','Italian'],['de-DE','German'],['fr-FR','French'],['es-ES','Spanish'],['pt-PT','Portuguese'],['nl-NL','Dutch'],['cs-CZ','Czech'],['lt-LT','Lithuanian'],['lv-LV','Latvian'],['et-EE','Estonian'],['uk-UA','Ukrainian'],['ru-RU','Russian'],['tr-TR','Turkish'],['ko-KR','Korean'],['ja-JP','Japanese'],['zh-CN','Chinese (Mandarin)']];
+const TARGETS = [['pl','Polish'],['en','English'],['it','Italian'],['de','German'],['fr','French'],['es','Spanish'],['pt','Portuguese'],['nl','Dutch'],['cs','Czech'],['lt','Lithuanian'],['lv','Latvian'],['et','Estonian'],['uk','Ukrainian'],['ru','Russian'],['tr','Turkish'],['ko','Korean'],['ja','Japanese'],['zh-Hans','Chinese (Simplified)']];
+
+let info, pin = store.get('pin') || '';
+let running = false, restartTimer, tokenTimer, pubWs;
+let lines = [], partial = '';
+const cfg = () => ({ source: $('src').value, target: $('tgt').value, engine: $('engine').value });
+const base = l => l.toLowerCase().split('-')[0];
+const translating = () => base(cfg().source) !== base(cfg().target);
+function setStatus(text, cls = '') { $('status').textContent = text; $('status').className = cls || 'muted'; }
+
+// ---------- PIN ----------
+async function checkPin(p) {
+  const r = await fetch('/api/check', { method: 'POST', headers: { 'X-Pin': p } });
+  if (r.ok) return null;
+  return (await r.json().catch(() => ({}))).error || 'Wrong PIN';
+}
+$('pinGo').onclick = async () => {
+  const p = $('pin').value.trim(); const err = await checkPin(p);
+  if (err) { $('pinErr').textContent = err; return; }
+  pin = p; store.set('pin', p); unlock();
+};
+$('pin').onkeydown = e => { if (e.key === 'Enter') $('pinGo').click(); };
+
+// ---------- publish channel ----------
+function connectPublish() {
+  pubWs = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/publish?pin=${encodeURIComponent(pin)}`);
+  // phones and the QR page use the subtitle language for their interface: keep the server in sync
+  pubWs.onopen = () => sendSettings({ source: cfg().source, target: cfg().target });
+  pubWs.onclose = () => setTimeout(connectPublish, 1000);
+}
+setInterval(() => { if (pubWs?.readyState === 1) pubWs.send('ping'); }, 30000);
+// Subtitle corrections: whole-word, case-insensitive, keeps a leading capital
+let correctionRules = [];
+function buildCorrections(list) {
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  correctionRules = (list || []).map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}])${esc(from)}(?![\\p{L}\\p{N}])`, 'giu'), to]);
+}
+function correct(text) {
+  for (const [re, to] of correctionRules)
+    text = text.replace(re, m => (m[0] !== m[0].toLowerCase() && to) ? to[0].toUpperCase() + to.slice(1) : to);
+  return text;
+}
+function publish(msg) {
+  if ((msg.type === 'partial' || msg.type === 'final') && msg.text) msg = { ...msg, text: correct(msg.text) };
+  if (pubWs?.readyState === 1) pubWs.send(JSON.stringify(msg));
+  render(msg);
+}
+function sendSettings(settings) { if (pubWs?.readyState === 1) pubWs.send(JSON.stringify({ type: 'settings', settings })); }
+function render(msg) {
+  if (msg.type === 'partial') partial = msg.text;
+  if (msg.type === 'final') { partial = ''; lines.push(msg.text); lines = lines.slice(-20); }
+  if (msg.type === 'clear') { lines = []; partial = ''; }
+  const el = $('preview');
+  el.innerHTML = lines.map(t => `<div>${esc(t)}</div>`).join('') + (partial ? `<div class="p">${esc(partial)}</div>` : '');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ---------- microphones ----------
+async function listMics() {
+  try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch {}
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}">${esc(d.label || 'Microphone')}</option>`).join('');
+  const saved = store.get('mic'); if (saved && devs.some(d => d.deviceId === saved)) $('mic').value = saved;
+}
+
+// ---------- Azure engine ----------
+let recognizer = null;
+async function getToken() {
+  const r = await fetch('/api/token', { method: 'POST', headers: { 'X-Pin': pin } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Token request failed');
+  return j;
+}
+async function azureBegin() {
+  const { token, region } = await getToken();
+  const c = cfg();
+  const audio = S.AudioConfig.fromMicrophoneInput($('mic').value || undefined);
+  let r;
+  if (translating()) {
+    const sc = S.SpeechTranslationConfig.fromAuthorizationToken(token, region);
+    sc.speechRecognitionLanguage = c.source; sc.addTargetLanguage(c.target);
+    r = new S.TranslationRecognizer(sc, audio);
+    const pick = res => res.translations?.get(c.target) || '';
+    r.recognizing = (_, e) => publish({ type: 'partial', text: pick(e.result) });
+    r.recognized = (_, e) => { if (e.result.reason === S.ResultReason.TranslatedSpeech) { const t = pick(e.result).trim(); if (t) publish({ type: 'final', text: t }); } };
+  } else {
+    const sc = S.SpeechConfig.fromAuthorizationToken(token, region);
+    sc.speechRecognitionLanguage = c.source;
+    r = new S.SpeechRecognizer(sc, audio);
+    r.recognizing = (_, e) => publish({ type: 'partial', text: e.result.text });
+    r.recognized = (_, e) => { if (e.result.reason === S.ResultReason.RecognizedSpeech && e.result.text.trim()) publish({ type: 'final', text: e.result.text.trim() }); };
+  }
+  if (info.phrases.length) { try { const g = S.PhraseListGrammar.fromRecognizer(r); info.phrases.forEach(p => g.addPhrase(p)); } catch {} }
+  r.canceled = (_, e) => {
+    const code = S.CancellationErrorCode;
+    if ([code.AuthenticationFailure, code.Forbidden, code.BadRequestParameters].includes(e.errorCode)) {
+      stopUi(); return setStatus('Azure refused: ' + (e.errorDetails || e.errorCode), 'err');
+    }
+    setStatus('Connection dropped — reconnecting…', 'err'); scheduleRestart();
+  };
+  r.sessionStopped = () => { if (running) scheduleRestart(); };
+  recognizer = r;
+  // tokens live 10 min: refresh every 8
+  clearInterval(tokenTimer);
+  tokenTimer = setInterval(async () => { try { const t = await getToken(); if (recognizer) recognizer.authorizationToken = t.token; } catch {} }, 8 * 60 * 1000);
+  await new Promise((ok, fail) => r.startContinuousRecognitionAsync(ok, fail));
+  setStatus('● Live', 'on');
+}
+async function azureTeardown() {
+  clearInterval(tokenTimer);
+  const r = recognizer; recognizer = null; if (!r) return;
+  await new Promise(res => r.stopContinuousRecognitionAsync(res, res)); r.close();
+}
+
+// ---------- Chrome engine (Web Speech API + on-device Translator API) ----------
+let chromeRec = null, translator = null, micTrack = null, trBusy = false, trPending = null, partialSeq = 0;
+async function prepareTranslator() {
+  if (!translating()) return null;
+  if (!('Translator' in self)) throw new Error('Chrome Translator API not available (desktop Chrome 138+)');
+  const opts = { sourceLanguage: base(cfg().source), targetLanguage: base(cfg().target) };
+  if (await Translator.availability(opts) === 'unavailable') throw new Error(`Chrome can't translate ${opts.sourceLanguage} → ${opts.targetLanguage}`);
+  return Translator.create({ ...opts, monitor(m) { m.addEventListener('downloadprogress', e => setStatus(`Downloading language pack… ${Math.round(e.loaded * 100)}%`)); } });
+}
+const tr = text => translator ? translator.translate(text) : Promise.resolve(text);
+function publishPartial(text) {
+  if (!translator) return publish({ type: 'partial', text });
+  trPending = text; partialSeq++;
+  if (trBusy) return;
+  (async () => { trBusy = true;
+    while (trPending != null) { const t = trPending; trPending = null; const seq = partialSeq;
+      try { const out = await tr(t); if (seq === partialSeq && running) publish({ type: 'partial', text: out }); } catch {} }
+    trBusy = false; })();
+}
+async function publishFinal(text) {
+  partialSeq++; trPending = null;
+  try { const out = (await tr(text)).trim(); if (out) publish({ type: 'final', text: out }); } catch {}
+}
+async function chromeBegin() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) throw new Error('SpeechRecognition not supported — use Google Chrome');
+  const r = new SR(); r.lang = cfg().source; r.continuous = true; r.interimResults = true;
+  r.onresult = e => { let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const res = e.results[i]; if (res.isFinal) publishFinal(res[0].transcript); else interim += res[0].transcript; }
+    if (interim) publishPartial(interim); };
+  r.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopUi(); setStatus('Mic / speech service blocked: ' + e.error, 'err'); return; }
+    setStatus('Speech error: ' + e.error + ' — restarting', 'err');
+  };
+  r.onstart = () => setStatus('● Live (Chrome engine)', 'on');
+  r.onend = () => { if (running && chromeRec === r) setTimeout(() => startRec(r), 150); };
+  chromeRec = r;
+  const id = $('mic').value;
+  if (id) { try { micTrack = (await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id } } })).getAudioTracks()[0]; } catch {} }
+  startRec(r);
+}
+function startRec(r) { try { micTrack ? r.start(micTrack) : r.start(); } catch { try { r.start(); } catch {} } }
+async function chromeTeardown() {
+  const r = chromeRec; chromeRec = null; if (r) { r.onend = null; try { r.stop(); } catch {} }
+  micTrack?.stop(); micTrack = null;
+}
+
+// ---------- start / stop ----------
+const isChrome = () => cfg().engine === 'chrome';
+async function begin() {
+  try { isChrome() ? await chromeBegin() : await azureBegin(); }
+  catch (e) { setStatus(String(e.message || e), 'err'); if (running && !isChrome()) scheduleRestart(); }
+}
+const teardown = () => isChrome() ? chromeTeardown() : azureTeardown();
+function scheduleRestart() {
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(async () => { if (!running) return; await teardown(); begin(); }, 2000);
+}
+function stopUi() {
+  running = false; clearTimeout(restartTimer);
+  $('start').hidden = false; $('stop').hidden = true;
+  ['src', 'tgt', 'engine', 'mic'].forEach(id => $(id).disabled = false);
+}
+$('start').onclick = async () => {
+  if (isChrome() && translating()) {
+    try { setStatus('Preparing translator…'); translator = await prepareTranslator(); } catch (e) { return setStatus(e.message, 'err'); }
+  } else translator = null;
+  running = true; $('start').hidden = true; $('stop').hidden = false;
+  ['src', 'tgt', 'engine', 'mic'].forEach(id => $(id).disabled = true);
+  sendSettings({ source: cfg().source, target: cfg().target });
+  setStatus('Starting…'); begin();
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+};
+$('stop').onclick = async () => { stopUi(); await teardown(); publish({ type: 'partial', text: '' }); setStatus('Stopped'); };
+$('clear').onclick = () => publish({ type: 'clear' });
+
+// ---------- projector windows ----------
+// Black bar: always-on-top Document Picture-in-Picture window if supported, else a normal popup
+$('bar').onclick = async () => {
+  const url = location.origin + '/overlay?solid=1';
+  if (!('documentPictureInPicture' in window)) return window.open(url, 'captions-bar', 'popup,width=1280,height=170');
+  if (documentPictureInPicture.window) return documentPictureInPicture.window.close();
+  const w = await documentPictureInPicture.requestWindow({ width: 1280, height: 170 });
+  w.document.title = 'Captions';
+  w.document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
+  const f = w.document.createElement('iframe');
+  f.src = url; f.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
+  w.document.body.append(f);
+};
+
+// ---------- server-side settings ----------
+function fillSettings() {
+  $('sTitle').value = info.title || '';
+  $('sPhrases').value = (info.phrases || []).join('\n');
+  $('sCorrections').value = (info.corrections || []).map(([a, b]) => `${a} => ${b}`).join('\n');
+  $('sShort').value = info.shortUrl || '';
+  $('sWin').value = info.downloads?.win || '';
+  $('sMac').value = info.downloads?.mac || '';
+  buildCorrections(info.corrections);
+  setDownloads();
+}
+function setDownloads() {
+  for (const [id, url] of [['dlWin', info.downloads?.win], ['dlMac', info.downloads?.mac]]) {
+    const btn = $(id).querySelector('button');
+    if (url) { $(id).href = url; btn.disabled = false; $(id).title = ''; }
+    else { $(id).removeAttribute('href'); btn.disabled = true; $(id).title = 'Add the download link in Settings'; }
+  }
+}
+$('sSave').onclick = () => {
+  if (pubWs?.readyState !== 1) { $('sOk').textContent = 'Not connected — try again'; return; }
+  const lines = id => $(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+  const settings = {
+    title: $('sTitle').value, shortUrl: $('sShort').value, downloadWin: $('sWin').value, downloadMac: $('sMac').value,
+    phrases: lines('sPhrases'),
+    corrections: lines('sCorrections').map(l => l.split('=>').map(x => x.trim())).filter(([a, b]) => a && b !== undefined),
+  };
+  sendSettings(settings);
+  Object.assign(info, { title: settings.title.trim(), shortUrl: settings.shortUrl.trim(), phrases: settings.phrases,
+    corrections: settings.corrections, downloads: { win: settings.downloadWin.trim(), mac: settings.downloadMac.trim() } });
+  $('sub').textContent = info.title || 'Presenter console'; buildCorrections(info.corrections); setDownloads();
+  $('sOk').textContent = 'Saved ✓'; setTimeout(() => $('sOk').textContent = '', 2500);
+};
+
+// ---------- per-browser settings ----------
+function fillSelect(el, items, value) {
+  el.innerHTML = items.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+  if (value && !items.some(([v]) => v === value)) el.insertAdjacentHTML('beforeend', `<option value="${value}">${value}</option>`);
+  el.value = value;
+}
+['src', 'tgt', 'engine', 'mic'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
+['src', 'tgt'].forEach(id => $(id).addEventListener('change', () => sendSettings({ source: cfg().source, target: cfg().target })));
+
+function unlock() {
+  $('pinCard').hidden = true; $('app').hidden = false;
+  connectPublish(); listMics();
+}
+
+(async () => {
+  info = await (await fetch('/api/info')).json();
+  $('sub').textContent = info.title || 'Presenter console';
+  fillSettings();
+  fillSelect($('src'), SOURCES, store.get('src') || info.source);
+  fillSelect($('tgt'), TARGETS, store.get('tgt') || info.target);
+  $('engine').value = store.get('engine') || info.engine;
+  $('phoneLink').href = $('phoneLink').textContent = location.origin + '/';
+  if (pin && !(await checkPin(pin))) unlock();
+  else { $('pinCard').hidden = false; $('pin').focus(); }
+})();
+</script>
+</body>
+</html>

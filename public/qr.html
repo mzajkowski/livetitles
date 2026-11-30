@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Livetitles</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; color: #18181b; font-family: system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
+  #event { font-size: 5vh; font-weight: 700; padding: 0 5vw; line-height: 1.2; }
+  #event:empty { display: none; }
+  #qr { width: 58vh; height: 58vh; }
+  #qr svg { width: 100%; height: 100%; }
+  #url { font-size: 4.2vh; font-weight: 600; word-break: break-all; padding: 0 5vw; }
+</style>
+</head>
+<body>
+  <div id="event"></div>
+  <div id="qr"></div>
+  <div id="url"></div>
+<script src="/qrcode.js"></script>
+<script>
+// The QR code always points straight at this site; the optional short address is only for typing.
+const url = location.origin + '/';
+const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+const show = u => document.getElementById('url').textContent = u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+show(url);
+fetch('/api/info').then(r => r.json()).then(info => {
+  document.getElementById('event').textContent = info.title || '';
+  if (info.title) document.title = info.title;
+  if (info.shortUrl) show(info.shortUrl);
+}).catch(() => {});
+</script>
+</body>
+</html>

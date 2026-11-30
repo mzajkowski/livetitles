@@ -1,0 +1,55 @@
+{
+  "name": "livetitles-overlay",
+  "productName": "Livetitles",
+  "version": "1.0.0",
+  "description": "Transparent always-on-top captions over the projector screen",
+  "main": "main.js",
+  "private": true,
+  "captionsUrl": "",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.livetitles.app",
+    "productName": "Livetitles",
+    "files": [
+      "main.js",
+      "preload.js",
+      "shell.html",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "portable",
+      "artifactName": "Livetitles-win.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": "-",
+      "category": "public.app-category.productivity",
+      "artifactName": "Livetitles-mac.${ext}",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    }
+  },
+  "license": "MIT",
+  "author": "Marcin Zajkowski"
+}

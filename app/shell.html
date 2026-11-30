@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; frame-src https: http:;">
+<title>Livetitles</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+  /* setup mode: tint the whole screen so it's obvious which screen the overlay is on */
+  #setup { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(37, 99, 235, .28); outline: 6px solid #2563eb; outline-offset: -6px; }
+  body.setup #setup { display: flex; }
+  .panel { background: #fff; color: #18181b; border-radius: 14px; padding: 22px 24px; width: min(520px, 90vw); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .muted { color: #71717a; font-size: 13px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #71717a; margin: 16px 0 8px; }
+  .screens { display: grid; gap: 6px; }
+  .screens button { text-align: left; }
+  button { font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
+  button.on { border-color: #2563eb; background: #eff6ff; font-weight: 600; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=text] { font: inherit; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d4d4d8; border-radius: 8px; }
+  input[type=range] { flex: 1; }
+  .actions { display: flex; justify-content: space-between; margin-top: 20px; }
+  .lock { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 700; padding: 10px 22px; }
+  #sample { position: fixed; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+  #sample span { background: rgba(0,0,0,.65); color: #fff; padding: .3em .7em; border-radius: .3em; font-weight: 500; }
+  body:not(.setup) #sample { display: none; }
+  body.setup #cap { visibility: hidden; }
+  .warn { color: #b91c1c; font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<iframe id="cap" allowtransparency="true"></iframe>
+<div id="sample"><span>Sample caption — this is how captions will look</span></div>
+<div id="setup">
+  <div class="panel">
+    <h1>Livetitles</h1>
+    <div class="muted">Choose the projector screen, adjust, then <b>Lock</b>. Clicks go through the captions once locked.</div>
+
+    <h2>Screen</h2>
+    <div class="screens" id="screens"></div>
+
+    <h2>Captions</h2>
+    <div class="row"><span style="width:70px">Size</span><input type="range" id="size" min="24" max="96" step="2"><span id="sizeVal" style="width:40px"></span></div>
+    <div class="row" style="margin-top:8px"><span style="width:70px">Position</span>
+      <button data-pos="bottom">Bottom</button><button data-pos="top">Top</button>
+      <span style="width:20px"></span><span>Lines</span>
+      <button data-lines="1">1</button><button data-lines="2">2</button><button data-lines="3">3</button>
+    </div>
+
+    <h2>Captions website</h2>
+    <input type="text" id="url" placeholder="https://livetitles.example.workers.dev" spellcheck="false">
+    <div class="warn" id="urlWarn"></div>
+
+    <div class="actions">
+      <button id="quit">Quit</button>
+      <button class="lock" id="lock">Lock</button>
+    </div>
+    <div class="muted" style="margin-top:12px">Later: tray / menu-bar icon or <b>Ctrl/Cmd+Shift+O</b> to come back here · <b>Ctrl/Cmd+Shift+H</b> hide/show.</div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let st = null, capSrc = '';
+
+function capUrl(s) {
+  if (!s.url) return '';
+  const u = new URL('/overlay', s.url);
+  u.searchParams.set('size', s.size); u.searchParams.set('pos', s.pos); u.searchParams.set('lines', s.lines);
+  return u.toString();
+}
+function render(state) {
+  st = state; const s = state.settings;
+  document.body.classList.toggle('setup', state.setup);
+  $('screens').innerHTML = '';
+  for (const d of state.displays) {
+    const b = document.createElement('button');
+    b.textContent = d.label; if (d.id === state.current) b.className = 'on';
+    b.onclick = () => overlay.chooseDisplay(d.id);
+    $('screens').append(b);
+  }
+  $('size').value = s.size; $('sizeVal').textContent = s.size + 'px';
+  document.querySelectorAll('[data-pos]').forEach(b => b.classList.toggle('on', b.dataset.pos === s.pos));
+  document.querySelectorAll('[data-lines]').forEach(b => b.classList.toggle('on', Number(b.dataset.lines) === Number(s.lines)));
+  if (document.activeElement !== $('url')) $('url').value = s.url || '';
+  $('urlWarn').textContent = s.url ? '' : 'Enter the captions website address (same as the presenter page, without /presenter).';
+  // sample caption preview
+  const sample = $('sample'); sample.style.top = sample.style.bottom = '';
+  sample.style[s.pos === 'top' ? 'top' : 'bottom'] = '4vh';
+  sample.querySelector('span').style.fontSize = s.size + 'px';
+  // (re)load captions only when the address or style changed
+  const src = capUrl(s);
+  if (src !== capSrc) { capSrc = src; $('cap').src = src || 'about:blank'; }
+}
+$('size').oninput = e => { $('sizeVal').textContent = e.target.value + 'px'; $('sample').querySelector('span').style.fontSize = e.target.value + 'px'; };
+$('size').onchange = e => overlay.setOptions({ size: Number(e.target.value) });
+document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => overlay.setOptions({ pos: b.dataset.pos }));
+document.querySelectorAll('[data-lines]').forEach(b => b.onclick = () => overlay.setOptions({ lines: Number(b.dataset.lines) }));
+$('url').onchange = e => {
+  let v = e.target.value.trim().replace(/\/(presenter|overlay|qr)?\/?$/, '');
+  if (v && !/^https?:\/\//.test(v)) v = 'https://' + v;
+  overlay.setOptions({ url: v });
+};
+$('lock').onclick = () => { if (!st?.settings.url) { $('url').focus(); return; } overlay.lock(); };
+$('quit').onclick = () => overlay.quit();
+overlay.onState(render);
+overlay.getState().then(render);
+</script>
+</body>
+</html>
